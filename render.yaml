@@ -5,6 +5,7 @@ services:
     name: support-agent
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
