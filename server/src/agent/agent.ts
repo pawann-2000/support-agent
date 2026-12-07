@@ -11,7 +11,7 @@ const MAX_TOOL_FAILURES = 2;
 const OFFER_HUMAN_AFTER_UNHAPPY = 2;
 const HAND_OFF_AFTER_UNHAPPY = 3;
 const LANGUAGE_LOCK_CHARS = 10;
-const TURN_TIMEOUT_MS = 60_000;
+const TURN_TIMEOUT_MS = 90_000;
 const HUMAN_ONLY: ReadonlySet<Intent> = new Set<Intent>([
   "account_security",
   "legal_or_chargeback",
