@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check, test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version-file: .node-version
+          cache: true
+      - run: vp check
+      - run: vp run -r test
+      - run: vp run -r build
+
+  docker:
+    name: docker compose up
+    runs-on: ubuntu-latest
+    env:
+      APP: http://localhost:8080
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Start the stack
+        run: docker compose up --build --detach --wait --wait-timeout 300
+      - name: Serves the client
+        run: |
+          curl --fail --silent --show-error "$APP/" | grep --quiet '<div id="root"'
+          curl --fail --silent --show-error --output /dev/null "$APP/login"
+      - name: Reaches the API and the database
+        run: curl --fail --silent --show-error "$APP/api/health" | grep --quiet '"database":true'
+      - name: Protects the chat routes
+        run: test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$APP/api/chat/history")" = 401
+      - name: Signs up and reads the history
+        run: |
+          curl --fail --silent --show-error --cookie-jar jar \
+            --header 'Content-Type: application/json' \
+            --data '{"name":"CI","email":"ci@example.com","password":"correct-horse-9"}' \
+            "$APP/api/auth/signup" | grep --quiet '"email":"ci@example.com"'
+          curl --fail --silent --show-error --cookie jar "$APP/api/chat/history" \
+            | grep --quiet '"conversations":\[\]'
+      - name: Logs
+        if: failure()
+        run: docker compose logs --no-color

@@ -1,0 +1,33 @@
+{
+  "name": "server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/index.ts",
+    "build": "vp pack",
+    "start": "node dist/index.mjs",
+    "test": "vp test run",
+    "eval": "node --env-file-if-exists=.env evals/run.ts"
+  },
+  "dependencies": {
+    "bcryptjs": "catalog:",
+    "cookie": "catalog:",
+    "express": "catalog:",
+    "express-rate-limit": "catalog:",
+    "helmet": "catalog:",
+    "jsonwebtoken": "catalog:",
+    "mongoose": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/express": "catalog:",
+    "@types/jsonwebtoken": "catalog:",
+    "@types/node": "catalog:",
+    "@types/supertest": "catalog:",
+    "mongodb-memory-server": "catalog:",
+    "supertest": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}
