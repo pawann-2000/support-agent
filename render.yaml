@@ -16,8 +16,9 @@ services:
       # https://openrouter.ai/keys
       - key: AI_API_KEY
         sync: false
+      # One fixed model, so replies are consistent. `openrouter/free` picks a random one per request.
       - key: AI_MODEL
-        value: openrouter/free
+        value: nvidia/nemotron-3-ultra-550b-a55b:free
       - key: JWT_SECRET
         generateValue: true
       # Requests pass Render's edge and its load balancer; rate limits need the visitor's address.

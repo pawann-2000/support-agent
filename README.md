@@ -251,8 +251,8 @@ and the session cookie stays first-party with no proxy rules.
    - `MONGODB_URI`, from step 1;
    - `AI_API_KEY`, from <https://openrouter.ai/keys>.
 
-   `JWT_SECRET` is generated, `TRUST_PROXY` is 2 for Render's two proxies, and `/health` is the
-   health check. A free service sleeps after 15
+   `JWT_SECRET` is generated, `TRUST_PROXY` is 2 for Render's two proxies, `AI_MODEL` is pinned to
+   `nvidia/nemotron-3-ultra-550b-a55b:free`, and `/health` is the health check. A free service sleeps after 15
    idle minutes, so the first request after a pause takes about a minute.
 
 Any host that runs a container works the same way (Railway, Fly.io): build the root `Dockerfile`
