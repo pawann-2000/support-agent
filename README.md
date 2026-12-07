@@ -4,6 +4,9 @@ An AI customer-support agent for an online marketplace. Signed-in customers can 
 cancel them, get refunds, ask about policies and reach a person, and come back later to their
 saved conversations.
 
+**Live demo:** <https://support-agent-9yte.onrender.com>. Create an account to try it. It runs on
+free tiers, so the first page load after a quiet spell takes about a minute.
+
 - **Client** (`client/`): a mobile messenger in React 19, Vite, Tailwind CSS 4 and TanStack Query.
   It is phone-width only; on a larger screen it shows centered in a phone frame. Tabs: Home
   (recent orders, "Get help" on each), Messages and Help.
@@ -248,7 +251,8 @@ and the session cookie stays first-party with no proxy rules.
    - `MONGODB_URI`, from step 1;
    - `AI_API_KEY`, from <https://openrouter.ai/keys>.
 
-   `JWT_SECRET` is generated, and `/health` is the health check. A free service sleeps after 15
+   `JWT_SECRET` is generated, `TRUST_PROXY` is 2 for Render's two proxies, and `/health` is the
+   health check. A free service sleeps after 15
    idle minutes, so the first request after a pause takes about a minute.
 
 Any host that runs a container works the same way (Railway, Fly.io): build the root `Dockerfile`
