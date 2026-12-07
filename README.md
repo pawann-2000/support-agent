@@ -142,6 +142,9 @@ The Vite dev server forwards `/api/*` to the API server.
 | `vp run -r build`    | Production builds: `server/dist/index.mjs` and `client/dist/`                   |
 | `vp run ready`       | Check, test and build                                                           |
 
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the check, the tests and the
+builds, then starts `docker compose up` and the single deploy image and signs up through each.
+
 The evals score what the agent did, not how it worded it: which tools it called, what it
 proposed, and whether it handed off. They include a prompt-injection case and a Hindi message.
 Each case runs `EVAL_TRIALS` times and counts as passed only if every trial passes (pass^k). An
@@ -215,6 +218,7 @@ The server reads environment variables (`server/.env` in development; see
 | `AI_BASE_URL` | `https://openrouter.ai/api/v1`            | Any OpenAI-compatible endpoint with tool calling         |
 | `AI_API_KEY`  | none                                      | Required for OpenRouter                                  |
 | `AI_MODEL`    | `openrouter/free`                         | Any model id with tool calling                           |
+| `CLIENT_DIR`  | none                                      | A built client to serve too; the API moves under `/api`  |
 
 The agent's limits are constants, not settings: the refund limit and 30-day cap in
 `store/help-center.ts`, and the step, turn and failure limits in `agent/agent.ts`.
@@ -223,7 +227,7 @@ The agent's limits are constants, not settings: the refund limit and 30-day cap 
 
 Beyond the agent's safeguards above:
 
-- **Sessions:** the JWT lives in an `httpOnly`, `SameSite=Strict` cookie that is also `Secure` in production. JavaScript never sees the token, and other sites cannot send signed-in requests. The API is always reached on the app's own origin (the Vite proxy, nginx, or a host rewrite), so the cookie stays first-party.
+- **Sessions:** the JWT lives in an `httpOnly`, `SameSite=Strict` cookie that is also `Secure` in production. JavaScript never sees the token, and other sites cannot send signed-in requests. The API is always reached on the app's own origin (the Vite proxy, nginx, the server itself, or a host rewrite), so the cookie stays first-party.
 - **Passwords** are hashed with bcrypt and must be 8 to 72 bytes. A login with an unknown email still runs a bcrypt comparison, so response times don't reveal which emails exist.
 - **Ownership:** every query is scoped to the signed-in user, and other users' conversations return 404.
 - **Input:** everything is validated with zod. Request bodies are limited to 32 kB and messages to 4,000 characters.
@@ -232,37 +236,46 @@ Beyond the agent's safeguards above:
 
 ## Deploy
 
+The root [`Dockerfile`](Dockerfile) builds the whole app into one image: the API server also
+serves the built client, with the API under `/api`. One free web service is the whole deployment,
+and the session cookie stays first-party with no proxy rules.
+
 1. **MongoDB Atlas**: create a free M0 cluster and a database user, allow `0.0.0.0/0` (free hosts
-   have no fixed IP), and copy the `mongodb+srv://` URI.
-2. **Render** (server): create a new Web Service from this repo with the Docker runtime,
-   Dockerfile `server/Dockerfile` and build context `.`. Set these variables:
-   - `MONGODB_URI`;
-   - `JWT_SECRET` (`openssl rand -base64 48`);
-   - `AI_API_KEY` and `AI_MODEL`;
-   - `TRUST_PROXY=2`, for the Vercel edge plus Render's proxy.
+   have no fixed IP), and copy the `mongodb+srv://` URI. Put a database name in it, for example
+   `…mongodb.net/support-agent`.
+2. **Render**: choose New > Blueprint and pick this repository. [`render.yaml`](render.yaml)
+   describes the service; Render asks for the two values it can't know:
+   - `MONGODB_URI`, from step 1;
+   - `AI_API_KEY`, from <https://openrouter.ai/keys>.
 
-   Use `/health` as the health check path.
+   `JWT_SECRET` is generated, and `/health` is the health check. A free service sleeps after 15
+   idle minutes, so the first request after a pause takes about a minute.
 
-3. **Vercel** (client): create a project with root directory `client`, build command
-   `vp run build` and output directory `dist`. Add `client/vercel.json`:
+Any host that runs a container works the same way (Railway, Fly.io): build the root `Dockerfile`
+and set `MONGODB_URI`, `JWT_SECRET`, `AI_API_KEY` and `AI_MODEL`. The server listens on `PORT`.
 
-   ```json
-   {
-     "rewrites": [
-       { "source": "/api/:path*", "destination": "https://YOUR-SERVER.onrender.com/:path*" },
-       { "source": "/((?!assets/).*)", "destination": "/index.html" }
-     ]
-   }
-   ```
+### Client and server on separate hosts
 
-   The first rule keeps API calls on the app's origin, which the `SameSite=Strict` cookie needs.
-   The second serves the client-side routes. Replies stream, so the proxy in front of the API must
-   pass responses through unbuffered. The API's `X-Accel-Buffering: no` header tells nginx to; check
-   your host's proxy.
+The client can also go on a static host, with `server/Dockerfile` for the API. The static host
+must forward `/api/*` to the API so that the `SameSite=Strict` cookie stays first-party, and it
+must pass responses through unbuffered, because replies stream. Set `TRUST_PROXY=2` on the server
+for the extra proxy.
 
-   On Netlify, put the same rules in `client/public/_redirects`:
-   - `/api/* https://YOUR-SERVER.onrender.com/:splat 200`
-   - `/* /index.html 200`
+- **Vercel**: root directory `client`, build command `vp run build`, output directory `dist`, and
+  a `client/vercel.json`:
+
+  ```json
+  {
+    "rewrites": [
+      { "source": "/api/:path*", "destination": "https://YOUR-SERVER.onrender.com/:path*" },
+      { "source": "/((?!assets/).*)", "destination": "/index.html" }
+    ]
+  }
+  ```
+
+- **Netlify**: the same rules in `client/public/_redirects`:
+  - `/api/* https://YOUR-SERVER.onrender.com/:splat 200`
+  - `/* /index.html 200`
 
 ## Requirements checklist
 
@@ -275,6 +288,7 @@ Beyond the agent's safeguards above:
 | OpenRouter or a self-hosted model                      | `server/src/agent/llm.ts`, `AI_BASE_URL`                                                     |
 | React and Vite, fetch, secure token handling, Tailwind | `client/` (httpOnly cookie, so no token in JavaScript)                                       |
 | `docker compose up`                                    | `docker-compose.yml`, `server/Dockerfile`, `client/Dockerfile`                               |
+| Hosting on a free tier                                 | `Dockerfile`, `render.yaml` (Render and MongoDB Atlas)                                       |
 | Bonus: typing indicator and streamed replies           | `StreamingReply` in `client/src/features/chat/thread.tsx`, `server/src/http/event-stream.ts` |
 | Bonus: rate limiting                                   | `server/src/http/rate-limit.ts`                                                              |
 | Bonus: dev and prod configuration                      | `server/src/config.ts`, `.env.example` files                                                 |

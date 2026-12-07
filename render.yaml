@@ -1,0 +1,21 @@
+# Render Blueprint: the whole app (client and API) as one free web service, built from ./Dockerfile.
+# In Render: New > Blueprint, pick this repository, then fill in MONGODB_URI and AI_API_KEY.
+services:
+  - type: web
+    name: support-agent
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      # MongoDB Atlas: mongodb+srv://USER:PASSWORD@CLUSTER.mongodb.net/support-agent
+      - key: MONGODB_URI
+        sync: false
+      # https://openrouter.ai/keys
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        value: openrouter/free
+      - key: JWT_SECRET
+        generateValue: true

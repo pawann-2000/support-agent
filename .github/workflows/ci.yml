@@ -54,3 +54,38 @@ jobs:
       - name: Logs
         if: failure()
         run: docker compose logs --no-color
+
+  image:
+    name: Single image (Dockerfile)
+    runs-on: ubuntu-latest
+    env:
+      APP: http://localhost:4000
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build
+        run: docker build --tag support-agent .
+      - name: Start it with a database
+        run: |
+          docker network create app
+          docker run --detach --name mongo --network app mongo:8
+          docker run --detach --name app --network app --publish 4000:4000 \
+            --env MONGODB_URI=mongodb://mongo:27017/support-agent \
+            --env COOKIE_SECURE=false \
+            support-agent
+          timeout 120 sh -c 'until [ "$(docker inspect --format "{{.State.Health.Status}}" app)" = healthy ]; do sleep 2; done'
+      - name: Serves the client and its routes
+        run: |
+          curl --fail --silent --show-error "$APP/" | grep --quiet '<div id="root"'
+          curl --fail --silent --show-error "$APP/login" | grep --quiet '<div id="root"'
+      - name: Signs up and reads the history under /api
+        run: |
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' "$APP/api/chat/history")" = 401
+          curl --fail --silent --show-error --cookie-jar jar \
+            --header 'Content-Type: application/json' \
+            --data '{"name":"CI","email":"ci@example.com","password":"correct-horse-9"}' \
+            "$APP/api/auth/signup" | grep --quiet '"email":"ci@example.com"'
+          curl --fail --silent --show-error --cookie jar "$APP/api/chat/history" \
+            | grep --quiet '"conversations":\[\]'
+      - name: Logs
+        if: failure()
+        run: docker logs app

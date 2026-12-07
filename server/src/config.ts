@@ -33,6 +33,7 @@ const Env = z.object({
   AI_BASE_URL: z.url().default(OPENROUTER_URL),
   AI_API_KEY: z.preprocess(emptyAsUndefined, z.string().optional()),
   AI_MODEL: z.string().min(1).default("openrouter/free"),
+  CLIENT_DIR: z.preprocess(emptyAsUndefined, z.string().optional()),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
@@ -56,6 +57,8 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env) {
     bcryptRounds: profile.bcryptRounds,
     authRateLimit: profile.authLimit,
     chatRateLimit: profile.chatLimit,
+    // Set: the server also serves the built client from this directory, and the API moves to /api.
+    clientDir: env.CLIENT_DIR,
     ai: {
       baseUrl: env.AI_BASE_URL.replace(/\/+$/, ""),
       apiKey: env.AI_API_KEY,
